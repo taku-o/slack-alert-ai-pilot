@@ -16,7 +16,7 @@ export function SiteHeader({
 }) {
   return (
     <header className="border-b border-[oklch(0.38_0.04_50)] bg-[oklch(0.27_0.03_50)] text-[oklch(0.96_0.015_95)]">
-      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-5">
+      <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-4 px-4 py-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-xs tracking-[0.18em] text-[oklch(0.8_0.03_85)]">ALERT DESK</p>
@@ -27,7 +27,7 @@ export function SiteHeader({
           </div>
           {children}
         </div>
-        <nav className="flex gap-4 text-sm">
+        <nav className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {LINKS.map((link) => (
             <Link
               key={link.id}

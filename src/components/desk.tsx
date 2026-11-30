@@ -129,16 +129,16 @@ export function Desk({ initial }: { initial: DeskState }) {
         </Button>
       </SiteHeader>
 
-      <main className="mx-auto grid max-w-6xl gap-4 px-4 py-4 lg:grid-cols-[17rem_minmax(0,1fr)_22rem]">
-        <aside className="space-y-4">
-          <section>
+      <main className="mx-auto grid w-full min-w-0 max-w-6xl gap-4 px-4 py-4 *:min-w-0 lg:grid-cols-[17rem_minmax(0,1fr)_22rem]">
+        <aside className="min-w-0 space-y-4">
+          <section className="min-w-0">
             <h2 className="text-xs tracking-widest text-muted-foreground">部屋</h2>
-            <div className="mt-2 flex gap-2 overflow-x-auto lg:flex-col">
+            <div className="mt-2 flex w-full min-w-0 gap-2 overflow-x-auto lg:flex-col">
               {channels.map((item) => (
                 <Button
                   key={item.id}
                   variant={item.id === channel.id ? "default" : "outline"}
-                  className="justify-start"
+                  className="shrink-0 justify-start lg:w-full"
                   onClick={() => {
                     setChannelId(item.id);
                     const first = state.events.find((event) => event.channelId === item.id);

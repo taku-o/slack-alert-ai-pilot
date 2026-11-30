@@ -69,7 +69,7 @@ export function Playbooks({ initial }: { initial: DeskState }) {
   return (
     <div className="min-h-full">
       <SiteHeader current="playbooks" />
-      <main className="mx-auto grid max-w-6xl gap-4 px-4 py-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <main className="mx-auto grid w-full min-w-0 max-w-6xl gap-4 px-4 py-4 *:min-w-0 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-4">
           {error ? (
             <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
@@ -79,14 +79,14 @@ export function Playbooks({ initial }: { initial: DeskState }) {
           {locked ? (
             <p className="rounded-lg bg-muted px-3 py-2 text-sm">画面からの登録は止まっています。Slack のスレッドから定石にしてください。</p>
           ) : null}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
             <Input
               aria-label="種類や方針を探す"
               placeholder="種類や方針を探す"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
-            <div className="flex gap-2">
+            <div className="flex min-w-0 flex-wrap gap-2">
               <FilterButton current={filter} value="all" onClick={setFilter}>すべて</FilterButton>
               <FilterButton current={filter} value="known" onClick={setFilter}>方針あり</FilterButton>
               <FilterButton current={filter} value="open" onClick={setFilter}>方針なし</FilterButton>
