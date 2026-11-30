@@ -77,7 +77,7 @@ export function Playbooks({ initial }: { initial: DeskState }) {
             </p>
           ) : null}
           {locked ? (
-            <p className="rounded-lg bg-muted px-3 py-2 text-sm">画面からの登録は止まっています。Slack のスレッドから定石にしてください。</p>
+            <p className="rounded-lg bg-muted px-3 py-2 text-sm">画面からの登録は止まっています。Slack のスレッドに「一次対応: 手順」と書いてください。</p>
           ) : null}
           <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
             <Input
@@ -136,13 +136,15 @@ export function Playbooks({ initial }: { initial: DeskState }) {
                                 </p>
                               </blockquote>
                             ) : (
-                              <p className="text-sm text-muted-foreground">方針はまだありません。次の同じアラートでは、スレッドに定石を出せません。</p>
+                              <p className="text-sm text-muted-foreground">一次対応はまだありません。前回の対応だけが、次のスレッドに出ます。</p>
                             )}
                             <p className="text-xs text-muted-foreground">
                               {kind.lastAt ? `最後に見たのは ${formatJst(kind.lastAt)}` : "まだ発生していません"}
                             </p>
                             {kind.notes.filter((note) => !note.pinned).length > 0 ? (
-                              <ul className="space-y-1 text-sm leading-6">
+                              <div>
+                              <p className="text-xs tracking-widest text-muted-foreground">前回までの対応</p>
+                              <ul className="mt-1 space-y-1 text-sm leading-6">
                                 {kind.notes
                                   .filter((note) => !note.pinned)
                                   .slice(0, 3)
@@ -154,6 +156,7 @@ export function Playbooks({ initial }: { initial: DeskState }) {
                                     </li>
                                   ))}
                               </ul>
+                              </div>
                             ) : null}
                             <Button
                               size="sm"

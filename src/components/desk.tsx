@@ -229,7 +229,7 @@ export function Desk({ initial }: { initial: DeskState }) {
                       <span className="text-xs text-muted-foreground">{kind.count}回</span>
                     </div>
                     <p className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">
-                      {kind.guidance ? `${kind.author}: ${kind.guidance}` : "定石はまだありません"}
+                      {kind.guidance ? `一次対応 ${kind.author}: ${kind.guidance}` : "一次対応はまだありません"}
                     </p>
                   </li>
                 ))
@@ -311,7 +311,7 @@ export function Desk({ initial }: { initial: DeskState }) {
             <div className="rounded-xl border border-dashed border-border px-4 py-10 text-center">
               <p className="font-mincho text-xl">この部屋にはまだアラートがありません</p>
               <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-                上から流すと記録されます。同じグループの別の部屋で定石になっていれば、初回からその対応を案内します。
+                上から流すと記録されます。同じグループで一次対応が決まっていれば、初回からその手順を案内します。前回の対応があれば、それもスレッドに出します。
               </p>
             </div>
           ) : (
@@ -411,7 +411,7 @@ function EventDetail({
             <p className="text-[10px] tracking-widest text-muted-foreground">スレッド</p>
             <CardTitle className="font-mincho text-2xl">{event.kindName}</CardTitle>
           </div>
-          {event.knowledge.status === "known" ? <span className="seal">定石</span> : null}
+          {event.knowledge.status === "known" ? <span className="seal">一次</span> : null}
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -444,7 +444,7 @@ function EventDetail({
                 <li key={response.id} className="text-sm leading-6">
                   <span className="font-medium">{response.author}</span>
                   <span className="text-muted-foreground"> · {formatJst(response.createdAt)}</span>
-                  {response.pinned ? <Badge className="ml-2">定石</Badge> : null}
+                  {response.pinned ? <Badge className="ml-2">一次対応</Badge> : null}
                   <p>{response.body}</p>
                   {response.pinned ? null : (
                     <Button
@@ -452,7 +452,7 @@ function EventDetail({
                       variant="ghost"
                       disabled={Boolean(busy)}
                       onClick={() =>
-                        onRun("定石にしています", async () => {
+                        onRun("一次対応にしています", async () => {
                           await request("/api/pin", {
                             method: "POST",
                             body: JSON.stringify({ responseId: response.id }),
@@ -461,7 +461,7 @@ function EventDetail({
                         })
                       }
                     >
-                      これを定石にする
+                      これを一次対応にする
                     </Button>
                   )}
                 </li>
@@ -489,12 +489,12 @@ function EventDetail({
           <Textarea
             id="note"
             value={note}
-            placeholder="何を見て、何をしたか"
+            placeholder="何をしたか。手順にするなら「一次対応: 」から書く"
             onChange={(input) => onNote(input.target.value)}
           />
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={pin} onChange={(input) => onPin(input.target.checked)} />
-            この対応を定石にする
+            この対応を一次対応にする
           </label>
           <Button type="submit" disabled={Boolean(busy) || !note.trim()}>
             スレッドに記録する
@@ -590,8 +590,8 @@ function EventDetail({
 
 function StatusBadge({ knowledge, status }: { knowledge: Knowledge; status: string }) {
   if (status === "resolved") return <Badge variant="outline">復旧</Badge>;
-  if (knowledge.status === "known") return <Badge>定石あり</Badge>;
-  if (knowledge.status === "unpinned") return <Badge variant="secondary">定石なし</Badge>;
+  if (knowledge.status === "known") return <Badge>一次対応</Badge>;
+  if (knowledge.status === "unpinned") return <Badge variant="secondary">前回あり</Badge>;
   return <Badge variant="outline">初見</Badge>;
 }
 

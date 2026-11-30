@@ -5,6 +5,7 @@ import { ingestAlert, knowledgeFor, pinResponse, recordResponse } from "../lib/e
 import { describeImport, importRecords, recordsFromSlackMessages } from "../lib/import-log";
 import { welcomeText } from "../lib/messages";
 import { seedDemo } from "../lib/seed";
+import { parseResponseNote } from "../lib/response-note";
 import { classifySlackMessage } from "../lib/slack-classify";
 import { pullSlackChannel } from "../lib/slack-history";
 import { threadGuidance } from "../lib/slack-reply";
@@ -117,17 +118,18 @@ app.event("message", async ({ event, client }) => {
   if (decision.type === "reply") {
     const alert = store.eventByThread(decision.channel, decision.threadTs);
     if (!alert) return;
-    const before = store.responses().filter((response) => response.eventId === alert.id).length;
+    const note = parseResponseNote(decision.text);
     recordResponse(store, {
       eventId: alert.id,
       author: decision.user,
-      body: decision.text,
+      body: note.body,
+      pin: note.playbook,
     });
-    if (before === 0) {
-      await replyOnThread(client, decision.channel, decision.threadTs, {
-        text: "対応をこのスレッドに記録しました。これを定石にするなら、上の「最新の返信を定石にする」を押してください。",
-      });
-    }
+    await replyOnThread(client, decision.channel, decision.threadTs, {
+      text: note.playbook
+        ? `一次対応として記録しました。\n${note.body}\n次の同じ種類では、その投稿のスレッドにこの手順を案内します。`
+        : `対応を記録しました。\n次回は「前回はこう対応しました」として出します。\n毎回の手順にするなら「一次対応: 手順」と書いてください。`,
+    });
     return;
   }
 
@@ -160,13 +162,13 @@ app.action("pin_latest", async ({ ack, body, client }) => {
   const thread = parentThreadTs(body);
   if (!latest) {
     await replyOnThread(client, body.channel.id, thread, {
-      text: "先にこのスレッドへ対応を書いてください。定石にできるメモがまだありません。",
+      text: "先にこのスレッドへ対応を書いてください。一次対応にできる記録がまだありません。",
     });
     return;
   }
   pinResponse(store, latest.id);
   await replyOnThread(client, body.channel.id, thread, {
-    text: `定石にしました。\n${latest.author}: ${latest.body}\n同じ方針グループの次のアラートでは、その投稿のスレッドにこの対応を案内します。`,
+    text: `一次対応にしました。\n${latest.author}: ${latest.body}\n同じ方針グループの次のアラートでは、その投稿のスレッドにこの手順を案内します。`,
   });
 });
 
@@ -235,7 +237,7 @@ app.command("/toban", async ({ command, ack, respond }) => {
         "当番",
         "`/toban group 名前` … この部屋の方針グループを変える。無ければ作る。",
         "`/toban groups` … グループ一覧",
-        "`/toban kinds` … このグループの種類と定石",
+        "`/toban kinds` … このグループの種類と一次対応",
         "`/toban import` … この部屋の過去ログを台帳へ入れる。部屋には書かない",
         `いまのグループは「${channel.groupName}」です。`,
       ].join("\n"),
@@ -258,7 +260,7 @@ app.command("/toban", async ({ command, ack, respond }) => {
     }
     const lines = kinds.map((kind) => {
       const knowledge = knowledgeFor(store, kind.id);
-      const guidance = knowledge.status === "known" ? knowledge.guidance : "定石なし";
+      const guidance = knowledge.status === "known" ? knowledge.guidance : "一次対応なし";
       return `• ${kind.name}: ${guidance}`;
     });
     await respond(lines.join("\n"));

@@ -295,7 +295,7 @@ function parseCsv(text: string): ImportRecord[] {
             {
               author: take(cells, "author") || "取り込み",
               body: response,
-              pin: /^(1|true|yes|y|定石|方針)$/i.test(take(cells, "pin")),
+              pin: /^(1|true|yes|y|定石|方針|一次対応)$/i.test(take(cells, "pin")),
               at,
             },
           ]
@@ -324,13 +324,13 @@ function parseText(text: string): ImportRecord[] {
       channel = channelLine[1].trim();
       continue;
     }
-    const note = line.match(/^(対応|メモ|定石|方針)\s*[:：]\s*([\s\S]+)$/);
+    const note = line.match(/^(一次対応|こう対応する|こう対応|対応|メモ|定石にする|定石|方針)\s*[:：]\s*([\s\S]+)$/);
     if (note && current) {
       const parts = splitAuthor(note[2].trim(), "取り込み");
       current.responses.push({
         author: parts.author,
         body: parts.body,
-        pin: note[1] === "定石" || note[1] === "方針",
+        pin: note[1] === "定石" || note[1] === "定石にする" || note[1] === "方針" || note[1] === "一次対応" || note[1] === "こう対応する" || note[1] === "こう対応",
         at: null,
       });
       continue;
@@ -521,13 +521,13 @@ function slackChannelName(row: Record<string, unknown>): string | null {
 }
 
 function slackNote(text: string, user: string): Omit<ImportResponse, "at"> | null {
-  const marked = text.match(/^(定石|方針|対応|メモ)\s*[:：]\s*([\s\S]+)$/);
+  const marked = text.match(/^(一次対応|こう対応する|こう対応|定石にする|定石|方針|対応|メモ)\s*[:：]\s*([\s\S]+)$/);
   if (!marked) return { author: user, body: text, pin: false };
   const parts = splitAuthor(marked[2].trim(), user);
   return {
     author: parts.author,
     body: parts.body,
-    pin: marked[1] === "定石" || marked[1] === "方針",
+    pin: marked[1] === "定石" || marked[1] === "定石にする" || marked[1] === "方針" || marked[1] === "一次対応" || marked[1] === "こう対応する" || marked[1] === "こう対応",
   };
 }
 

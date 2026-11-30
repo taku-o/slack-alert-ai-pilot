@@ -20,6 +20,7 @@ export type Knowledge =
       count: number;
       rooms: string[];
       notes: { author: string; body: string }[];
+      previous: PriorResponse | null;
     }
   | {
       status: "known";
@@ -30,7 +31,14 @@ export type Knowledge =
       guidance: string;
       author: string;
       pinnedAt: string;
+      previous: PriorResponse | null;
     };
+
+export type PriorResponse = {
+  author: string;
+  body: string;
+  at: string;
+};
 
 export type DeskEvent = {
   id: string;

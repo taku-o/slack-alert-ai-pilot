@@ -1,4 +1,4 @@
-import type { Knowledge } from "./types";
+import type { Knowledge, PriorResponse } from "./types";
 import type { ResponseRow } from "./store";
 
 export function buildKnowledge(input: {
@@ -28,6 +28,7 @@ export function buildKnowledge(input: {
         author: response.author,
         body: response.body,
       })),
+      previous: latestAction(input.responses),
     };
   }
   return {
@@ -39,5 +40,12 @@ export function buildKnowledge(input: {
     guidance: pinned.body,
     author: pinned.author,
     pinnedAt: pinned.createdAt,
+    previous: latestAction(input.responses),
   };
+}
+
+function latestAction(responses: ResponseRow[]): PriorResponse | null {
+  const latest = responses.filter((response) => !response.pinned).at(-1);
+  if (!latest) return null;
+  return { author: latest.author, body: latest.body, at: latest.createdAt };
 }

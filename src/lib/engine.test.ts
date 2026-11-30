@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { ingestAlert, pinResponse, recordResponse } from "./engine";
+import { parseResponseNote } from "./response-note";
 import { identifyAlert } from "./fingerprint";
 import { parseIngest } from "./ingest";
 import { classifySlackMessage } from "./slack-classify";
@@ -75,7 +76,8 @@ test("定石は同じ方針グループの部屋にだけ案内する", () => {
     assert.ok(second.knowledge.rooms.includes("部屋A"));
     assert.ok(second.knowledge.rooms.includes("部屋B"));
   }
-  assert.match(second.rendered.title, /知っています/);
+  assert.match(second.rendered.title, /一次対応があります/);
+  assert.match(second.rendered.paragraphs.join("\n"), /このようにしてください/);
 
   const otherGroup = ingestAlert(store, {
     channelId: roomD,
@@ -106,6 +108,11 @@ test("定石にしていないメモは手順として案内しない", () => {
   });
   assert.equal(second.knowledge.status, "unpinned");
   assert.equal(second.repeatedRecently, true);
+  if (second.knowledge.status === "unpinned") {
+    assert.equal(second.knowledge.previous?.body, "まだ様子見。");
+  }
+  assert.match(second.rendered.paragraphs.join("\n"), /前回はこう対応しました/);
+  assert.doesNotMatch(second.rendered.paragraphs.join("\n"), /このようにしてください/);
 });
 
 test("定石は新しいものに入れ替わる", () => {
@@ -138,6 +145,43 @@ test("定石は新しいものに入れ替わる", () => {
     assert.equal(again.knowledge.author, "林");
   }
   assert.equal(store.responseById(older.responseId)?.pinned, false);
+});
+
+test("一次対応の書き込みは次回の手順になり、普通の返信は前回の対応になる", () => {
+  const { store, roomA } = desk();
+  const first = ingestAlert(store, {
+    channelId: roomA,
+    title: "アラート: QueueLag",
+    source: "test",
+  });
+  const action = parseResponseNote("ワーカーを一時的に増やして様子を見た");
+  recordResponse(store, {
+    eventId: first.eventId,
+    author: "佐藤",
+    body: action.body,
+    pin: action.playbook,
+  });
+  const playbook = parseResponseNote("一次対応: 待ちが 1000 を超えたらワーカーを増やす");
+  assert.equal(playbook.playbook, true);
+  recordResponse(store, {
+    eventId: first.eventId,
+    author: "佐藤",
+    body: playbook.body,
+    pin: playbook.playbook,
+  });
+  const again = ingestAlert(store, {
+    channelId: roomA,
+    title: "アラート: QueueLag",
+    source: "test",
+  });
+  assert.equal(again.knowledge.status, "known");
+  if (again.knowledge.status === "known") {
+    assert.equal(again.knowledge.guidance, "待ちが 1000 を超えたらワーカーを増やす");
+    assert.equal(again.knowledge.previous?.body, "ワーカーを一時的に増やして様子を見た");
+  }
+  assert.match(again.rendered.paragraphs.join("\n"), /前回はこう対応しました/);
+  assert.equal(parseResponseNote("こう対応する ログを退避する").body, "ログを退避する");
+  assert.equal(parseResponseNote("お昼どうする？").playbook, false);
 });
 
 test("見本の定石は identify した種類と一致する", () => {

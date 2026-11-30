@@ -17,7 +17,7 @@ export function threadGuidance(text: string, eventId: string) {
             type: "button" as const,
             action_id: "pin_latest",
             value: eventId,
-            text: { type: "plain_text" as const, text: "最新の返信を定石にする" },
+            text: { type: "plain_text" as const, text: "最新の返信を一次対応にする" },
           },
           {
             type: "button" as const,
