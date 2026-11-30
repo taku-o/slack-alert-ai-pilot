@@ -1,0 +1,12 @@
+[
+  {
+    "channel": "部屋A",
+    "title": "[FIRING:1] PodCrashLooping (api)",
+    "body": "api-old が再起動を繰り返した。",
+    "at": "2026-11-12T01:00:00Z",
+    "labels": { "alertname": "PodCrashLooping", "service": "api" },
+    "responses": [
+      { "author": "佐藤", "body": "直前のデプロイを戻す。", "pin": true, "at": "2026-11-12T01:20:00Z" }
+    ]
+  }
+]

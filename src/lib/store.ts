@@ -473,6 +473,29 @@ export class Store {
     return mapMaybe(this.one<EventSql>("SELECT * FROM events WHERE id = ?", id), mapEvent);
   }
 
+  eventByChannelSlackTs(channelId: string, slackTs: string): EventRow | undefined {
+    return mapMaybe(
+      this.one<EventSql>(
+        "SELECT * FROM events WHERE channel_id = ? AND slack_ts = ?",
+        channelId,
+        slackTs,
+      ),
+      mapEvent,
+    );
+  }
+
+  eventByStamp(channelId: string, title: string, createdAt: string): EventRow | undefined {
+    return mapMaybe(
+      this.one<EventSql>(
+        "SELECT * FROM events WHERE channel_id = ? AND title = ? AND created_at = ?",
+        channelId,
+        title,
+        createdAt,
+      ),
+      mapEvent,
+    );
+  }
+
   eventByThread(slackChannelId: string, threadTs: string): EventRow | undefined {
     return mapMaybe(
       this.one<EventSql>(

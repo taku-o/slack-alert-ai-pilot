@@ -3,12 +3,13 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { SiteHeader } from "@/components/site-header";
 import { renderKnowledge } from "@/lib/messages";
 import { formatJst } from "@/lib/time";
 import type { DeskEvent, DeskState, Knowledge } from "@/lib/types";
@@ -108,39 +109,25 @@ export function Desk({ initial }: { initial: DeskState }) {
 
   return (
     <div className="min-h-full">
-      <header className="border-b border-[oklch(0.38_0.04_50)] bg-[oklch(0.27_0.03_50)] text-[oklch(0.96_0.015_95)]">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-5 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-xs tracking-[0.18em] text-[oklch(0.8_0.03_85)]">ALERT DESK</p>
-            <h1 className="font-mincho text-4xl leading-none">当番</h1>
-            <p className="mt-2 max-w-xl text-sm text-[oklch(0.88_0.02_90)]">
-              部屋に入って、アラートを種類で覚え、人が書いた対応を定石にします。知っている種類が来たら、その対応を案内します。
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Link href="/about" className={buttonVariants({ variant: "secondary" })}>
-              調査の結論
-            </Link>
-            <Button
-              variant="outline"
-              className="border-[oklch(0.7_0.03_80)] bg-transparent text-[oklch(0.96_0.015_95)]"
-              disabled={Boolean(busy)}
-              onClick={() =>
-                run("戻しています", async () => {
-                  if (!window.confirm("見本の記録に戻します。いま足したメモは消えます。")) return;
-                  const next = await request<DeskState>("/api/reset", { method: "POST" });
-                  setState(next);
-                  setChannelId("room-a");
-                  setEventId("event-crash");
-                  setDraft("");
-                })
-              }
-            >
-              見本に戻す
-            </Button>
-          </div>
-        </div>
-      </header>
+      <SiteHeader current="desk">
+        <Button
+          variant="outline"
+          className="border-[oklch(0.7_0.03_80)] bg-transparent text-[oklch(0.96_0.015_95)]"
+          disabled={Boolean(busy)}
+          onClick={() =>
+            run("戻しています", async () => {
+              if (!window.confirm("見本の記録に戻します。いま足したメモは消えます。")) return;
+              const next = await request<DeskState>("/api/reset", { method: "POST" });
+              setState(next);
+              setChannelId("room-a");
+              setEventId("event-crash");
+              setDraft("");
+            })
+          }
+        >
+          見本に戻す
+        </Button>
+      </SiteHeader>
 
       <main className="mx-auto grid max-w-6xl gap-4 px-4 py-4 lg:grid-cols-[17rem_minmax(0,1fr)_22rem]">
         <aside className="space-y-4">
@@ -225,7 +212,12 @@ export function Desk({ initial }: { initial: DeskState }) {
           </Card>
 
           <section>
-            <h2 className="text-xs tracking-widest text-muted-foreground">このグループの種類</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xs tracking-widest text-muted-foreground">このグループの種類</h2>
+              <Link href="/playbooks" className="text-xs underline underline-offset-2">
+                方針を登録
+              </Link>
+            </div>
             <ul className="mt-2 space-y-2">
               {group.kinds.length === 0 ? (
                 <li className="text-sm text-muted-foreground">まだありません。アラートが来るとここに残ります。</li>
@@ -287,7 +279,7 @@ export function Desk({ initial }: { initial: DeskState }) {
                 </div>
               ) : null}
               <p className="text-xs leading-5 text-muted-foreground">
-                種類はアラート名で分けます。Pod 名や IP が違っても同じ種類です。定石は方針グループの中だけで共有するので、課金の部屋の手順は部屋Aには出ません。
+                当番の案内は、この部屋のタイムラインには出ません。アラートの投稿の下にスレッドを作り、そこに返します。種類はアラート名で分け、定石は方針グループの中だけで共有します。
               </p>
               <Button
                 disabled={Boolean(busy)}
@@ -342,6 +334,9 @@ export function Desk({ initial }: { initial: DeskState }) {
                     </div>
                     <p className="mt-1 font-medium">{event.kindName}</p>
                     <p className="line-clamp-1 text-sm text-muted-foreground">{event.title}</p>
+                    <p className="mt-2 border-l-2 border-[oklch(0.55_0.06_55)] pl-2 text-xs leading-5 text-muted-foreground">
+                      スレッド · 当番: {renderKnowledge(event.knowledge).title}
+                    </p>
                   </button>
                 </li>
               ))}
@@ -368,7 +363,7 @@ export function Desk({ initial }: { initial: DeskState }) {
             />
           ) : (
             <div className="rounded-xl border border-dashed border-border px-4 py-8 text-sm leading-6 text-muted-foreground">
-              記録を選ぶと、いまの定石と、人が書いた対応が出ます。
+              アラートを選ぶと、その投稿のスレッドが開きます。当番の案内と、人の対応はここに並びます。
             </div>
           )}
         </aside>
@@ -413,27 +408,34 @@ function EventDetail({
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-xs text-muted-foreground">{formatJst(event.createdAt)} · {event.source}</p>
+            <p className="text-[10px] tracking-widest text-muted-foreground">スレッド</p>
             <CardTitle className="font-mincho text-2xl">{event.kindName}</CardTitle>
           </div>
           {event.knowledge.status === "known" ? <span className="seal">定石</span> : null}
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        <p className="text-sm leading-6">{event.body || event.title}</p>
+        <div className="rounded-lg bg-muted px-3 py-3">
+          <p className="text-[10px] tracking-widest text-muted-foreground">アラートの投稿</p>
+          <p className="mt-1 text-sm font-medium leading-6">{event.title}</p>
+          {event.body && event.body !== event.title ? <p className="mt-1 text-sm leading-6">{event.body}</p> : null}
+        </div>
         {event.repeatedRecently ? (
           <p className="text-xs text-destructive">この部屋では直近10分にも同じ種類が出ています。</p>
         ) : null}
-        <div className="rounded-lg bg-[oklch(0.94_0.025_90)] px-3 py-3">
-          <p className="font-mincho text-lg">{speech.title}</p>
-          {speech.paragraphs.map((paragraph) => (
-            <p key={paragraph} className="mt-2 text-sm leading-6">
-              {paragraph}
-            </p>
-          ))}
-        </div>
+        <div className="ml-3 space-y-3 border-l-2 border-[oklch(0.55_0.06_55)] pl-3">
+          <p className="text-[10px] tracking-widest text-muted-foreground">当番の返信 · 部屋には書きません</p>
+          <div className="rounded-lg bg-[oklch(0.94_0.025_90)] px-3 py-3">
+            <p className="text-xs font-medium">当番</p>
+            <p className="font-mincho text-lg">{speech.title}</p>
+            {speech.paragraphs.map((paragraph) => (
+              <p key={paragraph} className="mt-2 text-sm leading-6">
+                {paragraph}
+              </p>
+            ))}
+          </div>
 
-        <div>
-          <h3 className="text-xs tracking-widest text-muted-foreground">このアラートへの対応</h3>
+          <h3 className="text-xs tracking-widest text-muted-foreground">スレッドに残った対応</h3>
           {event.responses.length === 0 ? (
             <p className="mt-2 text-sm text-muted-foreground">まだ誰も書いていません。</p>
           ) : (
@@ -466,7 +468,6 @@ function EventDetail({
               ))}
             </ul>
           )}
-        </div>
 
         <form
           className="space-y-2"
@@ -484,7 +485,7 @@ function EventDetail({
         >
           <Label htmlFor="author">書いた人</Label>
           <Input id="author" value={author} onChange={(input) => onAuthor(input.target.value)} />
-          <Label htmlFor="note">対応</Label>
+          <Label htmlFor="note">このスレッドに書く対応</Label>
           <Textarea
             id="note"
             value={note}
@@ -496,9 +497,10 @@ function EventDetail({
             この対応を定石にする
           </label>
           <Button type="submit" disabled={Boolean(busy) || !note.trim()}>
-            対応を記録する
+            スレッドに記録する
           </Button>
         </form>
+        </div>
 
         <Separator />
 

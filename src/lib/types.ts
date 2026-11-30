@@ -78,6 +78,15 @@ export type DeskState = {
       count: number;
       guidance: string | null;
       author: string | null;
+      pinnedAt: string | null;
+      lastAt: string | null;
+      notes: {
+        id: string;
+        author: string;
+        body: string;
+        pinned: boolean;
+        createdAt: string;
+      }[];
     }[];
   }[];
   events: DeskEvent[];

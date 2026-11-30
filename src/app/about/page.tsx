@@ -1,9 +1,12 @@
 import Link from "next/link";
+import { SiteHeader } from "@/components/site-header";
 import { buttonVariants } from "@/components/ui/button";
 
 export default function AboutPage() {
   return (
-    <main className="mx-auto max-w-3xl px-4 py-10">
+    <div>
+      <SiteHeader current="about" />
+      <main className="mx-auto max-w-3xl px-4 py-10">
       <p className="text-xs tracking-[0.18em] text-muted-foreground">SURVEY</p>
       <h1 className="font-mincho text-4xl">既存のものを調べて、足りないところだけ作った</h1>
       <p className="mt-4 text-sm leading-7">
@@ -66,10 +69,11 @@ export default function AboutPage() {
         </p>
       </section>
 
-      <Link href="/" className={`${buttonVariants({ variant: "outline" })} mt-8`}>
-        台帳に戻る
+      <Link href="/playbooks" className={`${buttonVariants({ variant: "outline" })} mt-8`}>
+        方針を見る
       </Link>
     </main>
+    </div>
   );
 }
 

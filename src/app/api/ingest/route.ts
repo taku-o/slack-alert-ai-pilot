@@ -1,6 +1,8 @@
 import { ingestAlert } from "@/lib/engine";
 import { TobanError } from "@/lib/errors";
 import { parseIngest } from "@/lib/ingest";
+import { renderKnowledge } from "@/lib/messages";
+import { postGuidanceThread } from "@/lib/slack-reply";
 import { withStore } from "@/server/http";
 
 export async function POST(request: Request) {
@@ -23,7 +25,8 @@ export async function POST(request: Request) {
       throw new TobanError("JSON を読めませんでした。");
     }
     const incoming = parseIngest(body, url.searchParams.get("channel"));
-    const results = incoming.map((alert) => {
+    const results = [];
+    for (const alert of incoming) {
       const channel =
         store.channelById(alert.channelRef) ||
         store.channelByName(alert.channelRef) ||
@@ -31,15 +34,34 @@ export async function POST(request: Request) {
       if (!channel) {
         throw new TobanError(`部屋「${alert.channelRef}」がまだありません。先に当番をその部屋へ入れてください。`);
       }
-      return ingestAlert(store, {
+      const result = ingestAlert(store, {
         channelId: channel.id,
         title: alert.title,
         body: alert.body,
         labels: alert.labels,
         status: alert.status,
         source: "受信",
+        slackTs: alert.slackTs,
       });
-    });
+      let threaded = false;
+      const token = process.env.SLACK_BOT_TOKEN;
+      if (alert.slackTs && channel.slackChannelId && token) {
+        try {
+          const rendered = renderKnowledge(result.knowledge);
+          await postGuidanceThread({
+            token,
+            channel: channel.slackChannelId,
+            threadTs: alert.slackTs,
+            text: [rendered.title, ...rendered.paragraphs].join("\n"),
+            eventId: result.eventId,
+          });
+          threaded = true;
+        } catch (error) {
+          console.error(error);
+        }
+      }
+      results.push({ ...result, threaded });
+    }
     return { results };
   });
 }

@@ -29,6 +29,7 @@ export function ingestAlert(
     status?: AlertStatus;
     source: string;
     slackTs?: string | null;
+    createdAt?: string;
   },
 ): IngestResult {
   const channel = store.channelById(input.channelId);
@@ -67,6 +68,7 @@ export function ingestAlert(
     status: input.status ?? statusFromTitle(title),
     source: input.source,
     slackTs: input.slackTs,
+    createdAt: input.createdAt ? parseTime(input.createdAt) : undefined,
   });
   const kindEvents = store.events().filter((item) => item.kindId === kind.id);
   const repeatedRecently = kindEvents.some(
@@ -91,7 +93,7 @@ export function ingestAlert(
 
 export function recordResponse(
   store: Store,
-  input: { eventId: string; author: string; body: string; pin?: boolean },
+  input: { eventId: string; author: string; body: string; pin?: boolean; createdAt?: string },
 ): { responseId: string; pinned: boolean } {
   const event = store.eventById(input.eventId);
   if (!event) {
@@ -110,6 +112,7 @@ export function recordResponse(
     eventId: event.id,
     author,
     body,
+    createdAt: input.createdAt ? parseTime(input.createdAt) : undefined,
   });
   if (input.pin) {
     store.pin(response.id);
@@ -123,6 +126,53 @@ export function pinResponse(store: Store, responseId: string): void {
   } catch {
     throw new TobanError("対応メモが見つかりません。");
   }
+}
+
+export function registerPlaybook(
+  store: Store,
+  input: { groupId: string; name: string; author: string; body: string },
+): { kindId: string; kindName: string; responseId: string; createdKind: boolean } {
+  const group = store.groupById(input.groupId);
+  if (!group) {
+    throw new TobanError("方針グループが見つかりません。");
+  }
+  const nameInput = input.name.trim();
+  if (!nameInput) {
+    throw new TobanError("アラートの種類を書いてください。");
+  }
+  let identity;
+  try {
+    identity = identifyAlert({ title: nameInput });
+  } catch {
+    throw new TobanError("アラートの種類を書いてください。");
+  }
+  const existing = store.kindByFingerprint(group.id, identity.fingerprint);
+  const kind =
+    existing ??
+    store.insertKind({
+      groupId: group.id,
+      fingerprint: identity.fingerprint,
+      name: identity.name,
+    });
+  const body = input.body.trim();
+  if (!body) {
+    throw new TobanError("対応方針を書いてください。");
+  }
+  if (body.length > 4000) {
+    throw new TobanError("対応方針は 4000 文字までです。");
+  }
+  const response = store.insertResponse({
+    kindId: kind.id,
+    author: input.author.trim() || "名前なし",
+    body,
+  });
+  store.pin(response.id);
+  return {
+    kindId: kind.id,
+    kindName: kind.name,
+    responseId: response.id,
+    createdKind: !existing,
+  };
 }
 
 export function moveChannel(store: Store, channelId: string, groupId: string): void {
@@ -173,15 +223,30 @@ export function loadDesk(store: Store): Omit<DeskState, "claudeMode" | "demoWrit
       kinds: kinds
         .filter((kind) => kind.groupId === group.id)
         .map((kind) => {
+          const kindEvents = events.filter((event) => event.kindId === kind.id);
           const pinned = responses.find(
             (response) => response.kindId === kind.id && response.pinned,
           );
+          const notes = responses
+            .filter((response) => response.kindId === kind.id)
+            .slice(-12)
+            .reverse()
+            .map((response) => ({
+              id: response.id,
+              author: response.author,
+              body: response.body,
+              pinned: response.pinned,
+              createdAt: response.createdAt,
+            }));
           return {
             id: kind.id,
             name: kind.name,
-            count: events.filter((event) => event.kindId === kind.id).length,
+            count: kindEvents.length,
             guidance: pinned?.body ?? null,
             author: pinned?.author ?? null,
+            pinnedAt: pinned?.createdAt ?? null,
+            lastAt: kindEvents[0]?.createdAt ?? null,
+            notes,
           };
         }),
     })),
@@ -279,4 +344,12 @@ function stringLabels(labels: Record<string, string> | undefined): Record<string
 
 function statusFromTitle(title: string): AlertStatus {
   return /\[RESOLVED/i.test(title) || /【復旧】/.test(title) ? "resolved" : "firing";
+}
+
+function parseTime(value: string): string {
+  const time = Date.parse(value);
+  if (Number.isNaN(time)) {
+    throw new TobanError("時刻を読めませんでした。");
+  }
+  return new Date(time).toISOString();
 }

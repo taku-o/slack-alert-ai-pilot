@@ -7,6 +7,7 @@ export type IncomingAlert = {
   body: string;
   labels: Record<string, string>;
   status: AlertStatus;
+  slackTs: string | null;
 };
 
 export function parseIngest(body: unknown, queryChannel: string | null): IncomingAlert[] {
@@ -29,6 +30,7 @@ export function parseIngest(body: unknown, queryChannel: string | null): Incomin
       body: stringValue(record.body) ?? "",
       labels: labelMap(record.labels),
       status: record.status === "resolved" ? "resolved" : "firing",
+      slackTs: stringValue(record.slackTs) || stringValue(record.thread_ts),
     },
   ];
 }
@@ -62,6 +64,7 @@ function parseAlertmanager(
     body: annotations.description || annotations.summary || "",
     labels,
     status,
+    slackTs: labels.slack_ts || stringValue(row.slackTs) || stringValue(row.thread_ts),
   };
 }
 

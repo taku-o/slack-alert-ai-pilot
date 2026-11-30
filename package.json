@@ -7,8 +7,9 @@
     "build": "next build",
     "start": "next start -p 4317 -H 0.0.0.0",
     "lint": "eslint",
-    "test": "tsx --test src/lib/engine.test.ts",
-    "slack": "tsx src/slack/main.ts"
+    "test": "tsx --test src/lib/engine.test.ts src/lib/import-log.test.ts",
+    "slack": "tsx src/slack/main.ts",
+    "import": "tsx src/cli/import.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

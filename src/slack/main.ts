@@ -1,9 +1,13 @@
 import { App } from "@slack/bolt";
+import type { KnownBlock, WebClient } from "@slack/web-api";
 import { investigateAlert, prHandoff } from "../lib/claude";
 import { ingestAlert, knowledgeFor, pinResponse, recordResponse } from "../lib/engine";
+import { describeImport, importRecords, recordsFromSlackMessages } from "../lib/import-log";
 import { welcomeText } from "../lib/messages";
 import { seedDemo } from "../lib/seed";
 import { classifySlackMessage } from "../lib/slack-classify";
+import { pullSlackChannel } from "../lib/slack-history";
+import { threadGuidance } from "../lib/slack-reply";
 import { getStore, type Store } from "../lib/store";
 
 const botToken = process.env.SLACK_BOT_TOKEN;
@@ -120,10 +124,8 @@ app.event("message", async ({ event, client }) => {
       body: decision.text,
     });
     if (before === 0) {
-      await client.chat.postMessage({
-        channel: decision.channel,
-        thread_ts: decision.threadTs,
-        text: "対応を記録しました。これを定石にするなら、上の「最新の返信を定石にする」を押してください。",
+      await replyOnThread(client, decision.channel, decision.threadTs, {
+        text: "対応をこのスレッドに記録しました。これを定石にするなら、上の「最新の返信を定石にする」を押してください。",
       });
     }
     return;
@@ -139,35 +141,12 @@ app.event("message", async ({ event, client }) => {
     source: "slack",
     slackTs: decision.ts,
   });
-  await client.chat.postMessage({
-    channel: decision.channel,
-    thread_ts: decision.ts,
-    text: alertText(result),
-    blocks: [
-      {
-        type: "section",
-        text: { type: "mrkdwn", text: alertText(result) },
-      },
-      {
-        type: "actions",
-        block_id: result.eventId,
-        elements: [
-          {
-            type: "button",
-            action_id: "pin_latest",
-            value: result.eventId,
-            text: { type: "plain_text", text: "最新の返信を定石にする" },
-          },
-          {
-            type: "button",
-            action_id: "investigate",
-            value: result.eventId,
-            text: { type: "plain_text", text: "原因の箇所を調べる" },
-          },
-        ],
-      },
-    ],
-  });
+  await replyOnThread(
+    client,
+    decision.channel,
+    decision.ts,
+    threadGuidance(alertText(result), result.eventId),
+  );
 });
 
 app.action("pin_latest", async ({ ack, body, client }) => {
@@ -178,24 +157,16 @@ app.action("pin_latest", async ({ ack, body, client }) => {
     .responses()
     .filter((response) => response.eventId === eventId);
   const latest = responses.at(-1);
-  const thread = "message" in body && body.message && "thread_ts" in body.message
-    ? body.message.thread_ts
-    : "message" in body && body.message
-      ? body.message.ts
-      : undefined;
+  const thread = parentThreadTs(body);
   if (!latest) {
-    await client.chat.postMessage({
-      channel: body.channel.id,
-      thread_ts: thread,
+    await replyOnThread(client, body.channel.id, thread, {
       text: "先にこのスレッドへ対応を書いてください。定石にできるメモがまだありません。",
     });
     return;
   }
   pinResponse(store, latest.id);
-  await client.chat.postMessage({
-    channel: body.channel.id,
-    thread_ts: thread,
-    text: `定石にしました。\n${latest.author}: ${latest.body}\n同じ方針グループの次のアラートから、この対応を案内します。`,
+  await replyOnThread(client, body.channel.id, thread, {
+    text: `定石にしました。\n${latest.author}: ${latest.body}\n同じ方針グループの次のアラートでは、その投稿のスレッドにこの対応を案内します。`,
   });
 });
 
@@ -204,7 +175,7 @@ app.action("investigate", async ({ ack, body, client }) => {
   const eventId = actionValue(body);
   if (!eventId || !("channel" in body) || !body.channel?.id) return;
   const event = store.eventById(eventId);
-  const thread = "message" in body && body.message && "ts" in body.message ? body.message.ts : undefined;
+  const thread = parentThreadTs(body);
   if (!event) return;
   const kind = store.kindById(event.kindId);
   if (!kind) return;
@@ -237,9 +208,7 @@ app.action("investigate", async ({ ack, body, client }) => {
     guidance: knowledge.status === "known" ? knowledge.guidance : null,
     investigation,
   });
-  await client.chat.postMessage({
-    channel: body.channel.id,
-    thread_ts: thread,
+  await replyOnThread(client, body.channel.id, thread, {
     text: [
       investigation.mode === "mock" ? "デモの見立てです。コードは変更していません。" : "Claude Code の読み取り結果です。コードは変更していません。",
       investigation.summary,
@@ -267,6 +236,7 @@ app.command("/toban", async ({ command, ack, respond }) => {
         "`/toban group 名前` … この部屋の方針グループを変える。無ければ作る。",
         "`/toban groups` … グループ一覧",
         "`/toban kinds` … このグループの種類と定石",
+        "`/toban import` … この部屋の過去ログを台帳へ入れる。部屋には書かない",
         `いまのグループは「${channel.groupName}」です。`,
       ].join("\n"),
     );
@@ -294,6 +264,20 @@ app.command("/toban", async ({ command, ack, respond }) => {
     await respond(lines.join("\n"));
     return;
   }
+  if (text === "import") {
+    try {
+      const messages = await pullSlackChannel(botToken, command.channel_id);
+      const report = importRecords(store, recordsFromSlackMessages(messages, row.name), {
+        format: "slack",
+        channel: row.id,
+        source: "Slack履歴",
+      });
+      await respond(`過去ログを読みました。部屋には書いていません。\n${describeImport(report)}`);
+    } catch (error) {
+      await respond(error instanceof Error ? error.message : "過去ログを読めませんでした。");
+    }
+    return;
+  }
   if (text.startsWith("group ")) {
     const name = text.slice("group ".length).trim();
     const created = store.groupByName(name) ?? store.insertGroup({
@@ -310,6 +294,39 @@ app.command("/toban", async ({ command, ack, respond }) => {
 
 await app.start();
 console.log("当番の Slack 接続を開始しました。");
+
+async function replyOnThread(
+  client: WebClient,
+  channel: string,
+  threadTs: string | undefined,
+  message: { text: string; blocks?: KnownBlock[]; reply_broadcast?: false },
+): Promise<void> {
+  if (!threadTs) {
+    console.error("スレッドの起点が無いので、部屋には書きません。");
+    return;
+  }
+  await client.chat.postMessage({
+    channel,
+    thread_ts: threadTs,
+    reply_broadcast: false,
+    text: message.text,
+    blocks: message.blocks,
+  });
+}
+
+function parentThreadTs(body: unknown): string | undefined {
+  if (!body || typeof body !== "object") return undefined;
+  const record = body as {
+    message?: { thread_ts?: string; ts?: string };
+    container?: { thread_ts?: string; message_ts?: string };
+  };
+  return (
+    record.message?.thread_ts ||
+    record.container?.thread_ts ||
+    record.message?.ts ||
+    record.container?.message_ts
+  );
+}
 
 function actionValue(body: unknown): string | null {
   if (!body || typeof body !== "object" || !("actions" in body)) return null;
